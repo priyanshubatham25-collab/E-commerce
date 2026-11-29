@@ -1,0 +1,57 @@
+from rest_framework import serializers
+from .models import Category, Product,CartItem,Cart
+from django.contrib.auth.models import User
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = "__all__"
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(source="Category", read_only=True)
+
+    class Meta:
+        model = Product
+        fields = "__all__"
+
+class CartItemSerialzer(serializers.ModelSerializer):
+    name = serializers.CharField(source='product.name', read_only=True)
+    price = serializers.DecimalField(
+        source='product.price', max_digits=10, decimal_places=2, read_only=True
+    )
+    image = serializers.ImageField(source='product.image', read_only=True)
+
+    class Meta:
+        model = CartItem
+        fields = ('id', 'product', 'quantity', 'name', 'price', 'image')
+
+class CartSerializer(serializers.ModelSerializer):
+    item = CartItemSerialzer(source='items', many=True, read_only=True)
+    total = serializers.ReadOnlyField()
+
+    class Meta:
+        model = Cart
+        fields = '__all__'
+
+class UserSeralizer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['id', 'username','email']
+
+class RegisterSeralizer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+    password2 = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'password', 'password2']
+
+    def validate(self, data):
+        if data['password'] != data['password2']:
+            raise serializers.ValidationError({'password2': 'Passwords do not match.'})
+        return data
+
+    def create(self, validated_data):
+        validated_data.pop('password2')
+        return User.objects.create_user(**validated_data)
